@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Новогодний аукцион</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #1a3a2a 0%, #0b2418 55%, #06140e 100%);
+    color: #fff;
+    overflow-x: hidden;
+  }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 40px;
+    position: relative;
+  }
+
+  .snow {
+    position: fixed;
+    top: -10px;
+    color: #fff;
+    opacity: 0.8;
+    pointer-events: none;
+    animation: fall linear infinite;
+    z-index: 0;
+    user-select: none;
+  }
+  @keyframes fall {
+    0% { transform: translateY(-10px) rotate(0deg); }
+    100% { transform: translateY(105vh) rotate(360deg); }
+  }
+
+  .screen {
+    display: none;
+    width: 100%;
+    max-width: 460px;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 1;
+  }
+  .screen.active { display: flex; }
+  .screen.center {
+    min-height: calc(100vh - 60px);
+    justify-content: center;
+  }
+
+  h1 {
+    font-size: 24px;
+    text-align: center;
+    margin-bottom: 14px;
+    color: #fff;
+    text-shadow: 0 2px 14px rgba(255, 255, 255, 0.35);
+    line-height: 1.25;
+  }
+  .subtitle {
+    font-size: 15px;
+    line-height: 1.5;
+    opacity: 0.9;
+    text-align: center;
+    margin-bottom: 28px;
+    max-width: 360px;
+  }
+
+  .wheel-title {
+    font-size: 24px;
+    font-weight: 800;
+    text-align: center;
+    color: #fff;
+    margin-bottom: 8px;
+    line-height: 1.25;
+    text-shadow: 0 2px 16px rgba(46, 164, 79, 0.6);
+    max-width: 400px;
+  }
+
+  .btn {
+    background: linear-gradient(135deg, #c1121f, #d62828);
+    border: none;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    padding: 15px 32px;
+    border-radius: 14px;
+    cursor: pointer;
+    margin-top: 14px;
+    box-shadow: 0 6px 22px rgba(193, 18, 31, 0.5);
+    transition: transform 0.15s, opacity 0.2s;
+    width: 100%;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn.secondary {
+    background: linear-gradient(135deg, #1b7a3d, #2ea44f);
+    box-shadow: 0 6px 22px rgba(27, 122, 61, 0.5);
+  }
+  .btn.gold {
+    background: linear-gradient(135deg, #1b7a3d, #2ea44f);
+    color: #fff;
+    box-shadow: 0 6px 22px rgba(27, 122, 61, 0.5);
+  }
+
+  .lots-list { width: 100%; margin-top: 8px; }
+  .lot-item {
+    background: rgba(46, 164, 79, 0.12);
+    border: 1px solid rgba(46, 164, 79, 0.45);
+    border-radius: 12px;
+    padding: 11px 16px;
+    margin-bottom: 9px;
+    font-size: 15px;
+    animation: fadeIn 0.4s ease both;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .wheel-wrap {
+    position: relative;
+    width: min(380px, calc(100vw - 48px));
+    height: min(380px, calc(100vw - 48px));
+    margin: 16px auto 10px;
+    flex-shrink: 0;
+  }
+  .wheel {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    position: relative;
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.25), 0 0 45px rgba(46, 164, 79, 0.35);
+    overflow: hidden;
+  }
+  .sector-label {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform-origin: 0 0;
+    font-size: 9px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    pointer-events: none;
+    width: 90px;
+    text-align: center;
+    line-height: 1.1;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .pointer {
+    position: absolute;
+    top: -18px; left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 26px solid #fff;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6));
+    z-index: 5;
+  }
+  .wheel-center {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: #06140e;
+    border: 2px solid #fff;
+    z-index: 4;
+    box-shadow: 0 0 20px rgba(255,255,255,0.35);
+  }
+
+  .timer-bar-wrap { width: 100%; height: 10px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden; margin-top: 10px; }
+  .timer-bar { height: 100%; background: linear-gradient(90deg, #2ea44f, #c1121f); width: 100%; transition: width 1s linear; }
+  .timer-text { font-size: 13px; opacity: 0.9; margin-top: 6px; text-align: center; }
+
+  .donate-toast {
+    position: fixed;
+    top: 20px; left: 50%;
+    transform: translateX(-50%) translateY(-160px);
+    background: linear-gradient(135deg, #c1121f, #2ea44f);
+    color: #fff;
+    padding: 13px 22px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 8px 32px rgba(193,18,31,0.55);
+    z-index: 100;
+    transition: transform 0.45s cubic-bezier(0.34,1.56,0.64,1);
+    max-width: 90vw;
+    text-align: center;
+    line-height: 1.35;
+  }
+  .donate-toast.show { transform: translateX(-50%) translateY(0); }
+  .donate-nick {
+    font-weight: 800;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .donate-text { font-weight: 600; opacity: 0.95; }
+
+  .result-card {
+    background: rgba(46, 164, 79, 0.12);
+    border: 2px solid #2ea44f;
+    border-radius: 18px;
+    padding: 24px 20px;
+    text-align: center;
+    width: 100%;
+    margin-top: 16px;
+    animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+  .result-label { font-size: 13px; opacity: 0.75; text-transform: uppercase; letter-spacing: 1px; }
+  .result-lot { font-size: 22px; font-weight: 800; margin: 10px 0; color: #fff; }
+  .result-title { font-size: 15px; opacity: 0.95; margin-top: 8px; }
+
+  .wish-card {
+    background: rgba(193, 18, 31, 0.18);
+    border: 1px solid rgba(193, 18, 31, 0.55);
+    border-radius: 14px;
+    padding: 18px;
+    margin-top: 16px;
+    font-size: 16px;
+    text-align: center;
+    width: 100%;
+    animation: fadeIn 0.4s ease both;
+  }
+
+  .spin-label { font-size: 15px; opacity: 0.95; margin-top: 8px; text-align: center; min-height: 22px; }
+</style>
+</head>
+<body>
+
+<div class="donate-toast" id="donateToast"></div>
+
+<!-- Экран 1: старт -->
+<div class="screen center active" id="screenStart">
+  <h1>🎄 Новогодний аукцион</h1>
+  <p class="subtitle">Хочешь провести новогодний аукцион? Хочешь пойти по стопам Мяухоки? Тогда формируй лоты, крути колесо и смотри что выпадет</p>
+  <button class="btn" id="btnStart">Начать аукцион</button>
+</div>
+
+<!-- Экран 2: формирование лотов -->
+<div class="screen" id="screenLots">
+  <h1>Что ты будешь делать в новогоднюю ночь:</h1>
+  <p class="subtitle" id="lotsSubtitle">Нажми «Сформировать лоты», чтобы выставить новогодние лоты</p>
+  <button class="btn gold" id="btnFormLots">Сформировать лоты</button>
+  <div class="lots-list" id="lotsList"></div>
+  <div id="lotsWheelWrap" style="display:none; width:100%;">
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <div class="wheel" id="wheelPreview"></div>
+      <div class="wheel-center"></div>
+    </div>
+  </div>
+  <div id="lotsButtons" style="display:none; width:100%;">
+    <button class="btn secondary" id="btnRerollLots">Перегенерировать лоты</button>
+    <button class="btn" id="btnGoWheel">Начать аукцион</button>
+  </div>
+</div>
+
+<!-- Экран 3: колесо -->
+<div class="screen" id="screenWheel">
+  <div class="wheel-title">Что же ты будешь делать в новогоднюю ночь?</div>
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <div class="wheel" id="wheel"></div>
+    <div class="wheel-center"></div>
+  </div>
+  <div class="spin-label" id="spinLabel"></div>
+  <div class="timer-bar-wrap" id="timerWrap" style="display:none;">
+    <div class="timer-bar" id="timerBar"></div>
+  </div>
+  <div class="timer-text" id="timerText" style="display:none;"></div>
+  <button class="btn" id="btnSpin">Крутить</button>
+</div>
+
+<!-- Экран 4: результат -->
+<div class="screen" id="screenResult">
+  <h1>Итог аукциона</h1>
+  <div class="result-card" id="resultCard">
+    <div class="result-label">Твой лот</div>
+    <div class="result-lot" id="resultLot"></div>
+    <div class="result-title" id="resultTitle"></div>
+  </div>
+  <button class="btn secondary" id="btnWish">Получить новогоднее пожелание</button>
+  <div class="wish-card" id="wishCard" style="display:none;"></div>
+</div>
+
+<script>
+// ============ НАСТРОЙКИ ============
+const SPIN_DURATION = 15;
+const REROLL_TIMER = 10;
+const DONATE_AT = 8;
+const DONATE_CHANCE_2 = 0.2;
+const SECTOR_COUNT = 5;
+
+// ============ ЛОТЫ ============
+const LOTS = [
+  "Будешь 2 часа наблюдать за флиртом Ренахоков",
+  "Вместе с Мяухоки отправишься требовать новое DLC у разрабов",
+  "Будешь хайпить на своей смерти вместе с Максимом Сыром",
+  "Получишь сертификат почетного глиномеса",
+  "Вместе с Бананом будете проходить курсы «Как стать миллионером проводя ауки»",
+  "Начнешь смотреть «Великолепный век» вместе с Султаном27",
+  "Вместе с Саней будете придумывать новый мем года",
+  "Будешь вновь готовить луковый угар",
+  "Выложишь новую фотку с #темно",
+  "Будешь несколько часов крутить гачу, в надежде что что-то выпадет",
+  "Когда.",
+  "Притащишь новогодний мешок, в котором будет только егермейстер",
+  "Заставишь всех целоваться под бой курантов",
+  "Будешь думать над еще одним ауком",
+  "Вместе с Серегой будете искать дешевые фури костюмы",
+  "Начнешь написывать Индусу оскорбления за все баны на твиче",
+  "Напишешь в письме Деду Морозу о том, как сильно хочешь +1000 пузокоинов",
+  "Начнешь писать фанфик про новогоднюю ночь"
+];
+
+// ============ ПОЖЕЛАНИЯ ============
+const WISHES = [
+  "Пусть луковый угар будет сладким",
+  "Пусть Олежа27 приготовит тебе самую вкусную еду",
+  "Пусть Максим Сыр перестанет лепить смайлики на фото",
+  "Пусть твой топ-10 предательств будет не про тебя",
+  "Пусть на стримхате все будут порядочными",
+  "Пусть твой аукцион соберет больше, чем у мяухоки",
+  "Пусть Индус забудет про баны хотя бы на праздники",
+  "Пусть твое творчество станет таким же популярным, как собака Сани",
+  "Пусть егермейстер всегда будет под рукой",
+  "Пусть гача наконец-то даст то, что ты крутишь",
+  "Пусть #темно принесет тебе только свет",
+  "Пусть фандом овощебазы рос, но оставался все таким же родным",
+  "Пусть косплеев в этом году будет еще больше",
+  "Пусть в твоей жизни не будет такого пиздеца, как в мангах у Ани Шота",
+  "Пусть новый год не посадит тебя на бутылку, как Селена",
+  "Пусть 2027 будет таким же праймовым, как Олег27"
+];
+
+// ============ ДОНАТЫ ============
+const DONATES = [
+  { nick: "meowH0cki", amount: 1000, text: "Ну как без рерола)" },
+  { nick: "renamid", amount: 666, text: "Мучайся еще" },
+  { nick: "gei_angel", amount: 99, text: "Что за бред, перекручивай" },
+  { nick: "Olezha27", amount: 270, text: "Что ты будешь делать?!" },
+  { nick: "Sereja_GL1n", amount: 500, text: "Не в этом году" },
+  { nick: "BaNaNcHiK1", amount: 666, text: "Давай еще + удача" },
+  { nick: "MagicKat1", amount: 150, text: "Это ничем хорошим не закончится dog)" }
+];
+
+// ============ ТИТУЛЫ ============
+const RESULT_TITLES = [
+  "Аукционный король",
+  "Скажи честно, подкрутил аук?",
+  "Порядочный участник аукциона",
+  "Сыреныш в тени",
+  "Олежа27 одобряет",
+  "Почетный глиномес новогодней ночи",
+  "Хайп-мастер со стажем",
+  "Сертифицированный аукционный миллионер",
+  "Султан27 лично жмет руку",
+  "Сане понравилось",
+  "Индус хочет тебя в модераторы",
+  "Дед Мороз перечитал твое письмо дважды",
+  "Фанфик про тебя уже пишут",
+  "Егермейстер в мешке — это ты",
+  "Главный по поцелуям под куранты",
+  "Тот, кто крутил гачу и не сдался",
+  "Ренахоки аплодируют стоя",
+  "Новогодний канон утвержден"
+];
+
+// ============ ЛОГИКА ============
+const $ = id => document.getElementById(id);
+let currentLots = [];
+let wheelRotation = 0;
+let lastIndex = -1;
+let timerInterval = null;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function createSnow() {
+  const chars = ['❄', '❅', '❆', '•'];
+  for (let i = 0; i < 28; i++) {
+    const s = document.createElement('div');
+    s.className = 'snow';
+    s.textContent = chars[Math.floor(Math.random() * chars.length)];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = (Math.random() * 12 + 8) + 'px';
+    s.style.animationDuration = (Math.random() * 8 + 8) + 's';
+    s.style.animationDelay = (Math.random() * 8) + 's';
+    s.style.opacity = (Math.random() * 0.5 + 0.3).toFixed(2);
+    document.body.appendChild(s);
+  }
+}
+
+function buildWheel(el, lots) {
+  el.innerHTML = '';
+  const n = lots.length;
+  const angleStep = 360 / n;
+  const colors = ['#1b7a3d', '#c1121f', '#2ea44f', '#d62828', '#145a2c'];
+
+  let gradientParts = [];
+  for (let i = 0; i < n; i++) {
+    const start = i * angleStep;
+    const end = (i + 1) * angleStep;
+    gradientParts.push(`${colors[i % colors.length]} ${start}deg ${end}deg`);
+  }
+  el.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+
+  for (let i = 0; i < n; i++) {
+    const label = document.createElement('div');
+    label.className = 'sector-label';
+    const angle = i * angleStep + angleStep / 2;
+    label.style.transform = `rotate(${angle - 90}deg) translate(70px, -50%)`;
+    label.textContent = lots[i];
+    el.appendChild(label);
+  }
+}
+
+function spinWheel(el, lots, callback) {
+  const n = lots.length;
+  const angleStep = 360 / n;
+
+  let targetIndex;
+  do {
+    targetIndex = Math.floor(Math.random() * n);
+  } while (targetIndex === lastIndex && n > 1);
+  lastIndex = targetIndex;
+
+  const targetCenter = targetIndex * angleStep + angleStep / 2;
+  const neededMod = ((360 - targetCenter) % 360 + 360) % 360;
+
+  const baseRotation = wheelRotation;
+  const extraTurns = 5;
+  const currentMod = ((baseRotation % 360) + 360) % 360;
+  let delta = neededMod - currentMod;
+  if (delta < 0) delta += 360;
+  if (delta < 30) delta += 360;
+  const finalRotation = baseRotation + extraTurns * 360 + delta;
+
+  el.style.transition = `transform ${SPIN_DURATION}s cubic-bezier(0.15, 0.8, 0.25, 1)`;
+  el.style.transform = `rotate(${finalRotation}deg)`;
+  wheelRotation = finalRotation;
+
+  setTimeout(() => {
+    callback(lots[targetIndex], targetIndex);
+  }, SPIN_DURATION * 1000 + 200);
+}
+
+function showDonate(d) {
+  const toast = $('donateToast');
+  toast.innerHTML = `<div class="donate-nick">${d.nick} — ${d.amount} RUB</div><div class="donate-text">${d.text}</div>`;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+function runRerollTimer(donateMode) {
+  return new Promise(resolve => {
+    const wrap = $('timerWrap');
+    const bar = $('timerBar');
+    const txt = $('timerText');
+    wrap.style.display = 'block';
+    txt.style.display = 'block';
+    bar.style.width = '100%';
+    let left = REROLL_TIMER;
+    txt.textContent = `Реролл через ${left} сек...`;
+
+    let donateWillFire = false;
+    if (donateMode === 'always') donateWillFire = true;
+    else if (donateMode === 'chance') donateWillFire = Math.random() < DONATE_CHANCE_2;
+
+    timerInterval = setInterval(() => {
+      left--;
+      bar.style.width = (left / REROLL_TIMER * 100) + '%';
+      txt.textContent = left > 0 ? `Реролл через ${left} сек...` : 'Реролл!';
+
+      if (donateWillFire && left === REROLL_TIMER - DONATE_AT) {
+        clearInterval(timerInterval);
+        const d = DONATES[Math.floor(Math.random() * DONATES.length)];
+        showDonate(d);
+        setTimeout(() => {
+          wrap.style.display = 'none';
+          txt.style.display = 'none';
+          resolve(true);
+        }, 1800);
+        return;
+      }
+
+      if (left <= 0) {
+        clearInterval(timerInterval);
+        wrap.style.display = 'none';
+        txt.style.display = 'none';
+        resolve(false);
+      }
+    }, 1000);
+  });
+}
+
+function generateLots() {
+  lastIndex = -1;
+  currentLots = shuffle(LOTS).slice(0, SECTOR_COUNT);
+  const list = $('lotsList');
+  list.innerHTML = '';
+  currentLots.forEach((lot, i) => {
+    const div = document.createElement('div');
+    div.className = 'lot-item';
+    div.style.animationDelay = (i * 0.08) + 's';
+    div.textContent = `${i + 1}. ${lot}`;
+    list.appendChild(div);
+  });
+  buildWheel($('wheelPreview'), currentLots);
+  $('lotsWheelWrap').style.display = 'block';
+  $('lotsButtons').style.display = 'block';
+  $('btnFormLots').style.display = 'none';
+  $('lotsSubtitle').style.display = 'none';
+}
+
+async function runAuction() {
+  showScreen('screenWheel');
+  $('btnSpin').style.display = 'none';
+  $('spinLabel').textContent = '';
+  $('timerWrap').style.display = 'none';
+  $('timerText').style.display = 'none';
+
+  buildWheel($('wheel'), currentLots);
+  wheelRotation = 0;
+  lastIndex = -1;
+  $('wheel').style.transition = 'none';
+  $('wheel').style.transform = 'rotate(0deg)';
+
+  $('spinLabel').textContent = 'Колесо крутится...';
+  await new Promise(res => {
+    setTimeout(() => {
+      spinWheel($('wheel'), currentLots, (lot) => {
+        $('spinLabel').textContent = `Выпало: ${lot}`;
+        res(lot);
+      });
+    }, 300);
+  });
+
+  await runRerollTimer('always');
+
+  $('spinLabel').textContent = 'Колесо крутится заново...';
+  const lot2 = await new Promise(res => {
+    setTimeout(() => {
+      spinWheel($('wheel'), currentLots, (lot) => {
+        $('spinLabel').textContent = `Выпало: ${lot}`;
+        res(lot);
+      });
+    }, 300);
+  });
+
+  const donate2 = await runRerollTimer('chance');
+
+  let finalLot;
+  if (donate2) {
+    $('spinLabel').textContent = 'Донат! Колесо крутится ещё раз...';
+    finalLot = await new Promise(res => {
+      setTimeout(() => {
+        spinWheel($('wheel'), currentLots, (lot) => {
+          $('spinLabel').textContent = `Выпало: ${lot}`;
+          res(lot);
+        });
+      }, 300);
+    });
+  } else {
+    finalLot = lot2;
+  }
+
+  setTimeout(() => {
+    $('resultLot').textContent = finalLot;
+    $('resultTitle').textContent = RESULT_TITLES[Math.floor(Math.random() * RESULT_TITLES.length)];
+    $('wishCard').style.display = 'none';
+    $('btnWish').disabled = false;
+    showScreen('screenResult');
+  }, 600);
+}
+
+// ============ ОБРАБОТЧИКИ ============
+$('btnStart').addEventListener('click', () => showScreen('screenLots'));
+$('btnFormLots').addEventListener('click', generateLots);
+$('btnRerollLots').addEventListener('click', generateLots);
+$('btnGoWheel').addEventListener('click', runAuction);
+$('btnSpin').addEventListener('click', runAuction);
+
+$('btnWish').addEventListener('click', () => {
+  const wish = WISHES[Math.floor(Math.random() * WISHES.length)];
+  const card = $('wishCard');
+  card.textContent = wish;
+  card.style.display = 'block';
+  $('btnWish').disabled = true;
+});
+
+if (window.Telegram && window.Telegram.WebApp) {
+  window.Telegram.WebApp.ready();
+  window.Telegram.WebApp.expand();
+}
+
+createSnow();
+</script>
+</body>
+</html>
