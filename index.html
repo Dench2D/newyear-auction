@@ -287,6 +287,7 @@
   </div>
   <button class="btn secondary" id="btnWish">Получить новогоднее пожелание</button>
   <div class="wish-card" id="wishCard" style="display:none;"></div>
+  <button class="btn" id="btnNewAuction">Начать новый аукцион</button>
 </div>
 
 <script>
@@ -604,6 +605,13 @@ $('btnWish').addEventListener('click', () => {
   card.textContent = wish;
   card.style.display = 'block';
   $('btnWish').disabled = true;
+});
+
+$('btnNewAuction').addEventListener('click', () => {
+  $('btnWish').disabled = false;
+  $('wishCard').style.display = 'none';
+  showScreen('screenLots');
+  generateLots();
 });
 
 if (window.Telegram && window.Telegram.WebApp) {
